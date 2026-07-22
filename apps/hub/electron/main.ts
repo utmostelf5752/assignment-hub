@@ -60,12 +60,15 @@ function createWindow(): void {
     minWidth: 940,
     minHeight: 600,
     titleBarStyle: "hiddenInset",
-    backgroundColor: "#faf9f6",
+    // Keep traffic lights inside the dedicated titlebar strip, away from the rail.
+    trafficLightPosition: { x: 16, y: 14 },
+    backgroundColor: "#f4f2ec",
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 

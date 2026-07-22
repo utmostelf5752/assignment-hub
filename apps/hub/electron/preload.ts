@@ -17,15 +17,17 @@ const api: HubApi = {
     add: (input) => invoke("connectors:add", input),
     remove: (id) => invoke("connectors:remove", id),
     reauthenticate: (id) => invoke("connectors:reauthenticate", id),
-    getCredentials: (id) => invoke("connectors:getCredentials", id),
   },
   assignments: {
     list: (connectorId) => invoke("assignments:list", connectorId),
     get: (connectorId, assignmentId) =>
       invoke("assignments:get", connectorId, assignmentId),
+    listCached: (connectorId) => invoke("assignments:listCached", connectorId),
+    sync: (connectorIds) => invoke("assignments:sync", connectorIds),
     listMeta: () => invoke("assignments:listMeta"),
     setArchived: (key, archived) =>
       invoke("assignments:setArchived", key, archived),
+    listSyncStates: () => invoke("assignments:listSyncStates"),
   },
   classes: {
     list: () => invoke("classes:list"),
@@ -70,6 +72,9 @@ const api: HubApi = {
   },
   external: {
     open: (url) => invoke("external:open", url),
+  },
+  security: {
+    encryptionAvailable: () => invoke("security:encryptionAvailable"),
   },
 };
 

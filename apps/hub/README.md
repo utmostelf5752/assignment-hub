@@ -9,16 +9,14 @@ runtime from `packages/*-connector` and loaded through the plugin API only.
 
 ## Features
 
-- Sidebar listing configured connectors with live connection status.
-- Assignment list (title, due date, submission types, capture flag).
-- Assignment detail with instructions, due date, and a submission list.
-- Submission detail showing text, URL, files, and score.
-- Capture flow: a **Capture** button calls `connector.captureSubmission()` and
-  renders the returned files, screenshots, and summary.
-- Settings screen to add/remove connectors with a generic key/value credential
-  form. Credentials are stored per connector and passed to `authenticate()`.
-- Local persistence in SQLite (`better-sqlite3`) behind a swappable store
-  abstraction.
+- Dedicated macOS titlebar strip so traffic lights never overlap interactive UI.
+- Sidebar with Assignments, Archive (restore/undo), and Settings.
+- Assignment list with due dates, class colors, search, and offline sync status.
+- Assignment detail with instructions, submissions, and Codex capture reports.
+- Capture flow uses Codex (or the demo simulator) to scan an assignment.
+- Settings for connectors, class colors, and credential encryption status.
+- Local SQLite cache with live sync + offline fallback.
+- Credentials encrypted at rest via Electron `safeStorage` (macOS Keychain).
 
 ## Architecture
 
@@ -29,7 +27,9 @@ apps/hub
 │   ├── preload.ts       # contextBridge -> window.hub
 │   ├── ipc.ts           # IPC handlers (store + registry glue)
 │   ├── registry.ts      # Discovers/loads packages/*-connector
-│   └── store.ts         # Store interface + SQLite implementation
+│   ├── secrets.ts       # safeStorage credential encryption
+│   ├── store.ts         # Store interface + SQLite implementation
+│   └── codex-capture.ts # Codex / demo capture runners
 └── src/                 # Renderer (React)
     ├── api.ts           # Typed wrapper over window.hub
     ├── components/      # UI
@@ -38,7 +38,8 @@ apps/hub
 
 The renderer never imports Node modules, connectors, or the database. It only
 calls `window.hub.*`, which the preload bridge forwards over IPC to the main
-process. The main process owns the store and the connector registry.
+process. The main process owns the store and the connector registry. Connector
+credentials are never exposed back to the renderer.
 
 ## Requirements
 

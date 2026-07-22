@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 
-type View = "assignments" | "settings";
+export type RailView = "assignments" | "archive" | "settings";
 
 function RailButton({
   active,
   label,
   onClick,
+  badge,
   children,
 }: {
   active: boolean;
   label: string;
   onClick: () => void;
+  badge?: number;
   children: ReactNode;
 }) {
   return (
@@ -19,32 +21,38 @@ function RailButton({
       title={label}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      className={`app-no-drag grid h-10 w-10 place-items-center rounded-xl transition-colors ${
+      className={`app-no-drag relative grid h-10 w-10 place-items-center rounded-xl transition-all duration-150 ${
         active
-          ? "bg-ink text-ink-inverse"
-          : "text-ink-faint hover:bg-raised hover:text-ink"
+          ? "bg-ink text-ink-inverse shadow-card"
+          : "text-ink-faint hover:bg-surface hover:text-ink"
       }`}
     >
       {children}
+      {typeof badge === "number" && badge > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 font-mono text-[9px] font-semibold text-ink-inverse ring-2 ring-raised">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </button>
   );
 }
 
 export function Rail({
   view,
+  archiveCount,
   onOpenAssignments,
+  onOpenArchive,
   onOpenSettings,
 }: {
-  view: View;
+  view: RailView;
+  archiveCount: number;
   onOpenAssignments: () => void;
+  onOpenArchive: () => void;
   onOpenSettings: () => void;
 }) {
   return (
-    <aside className="app-drag flex h-full w-[60px] shrink-0 flex-col items-center border-r border-line bg-raised">
-      {/* Clear the macOS traffic lights that sit over the top-left corner. */}
-      <div className="h-11 w-full" />
-
-      <div className="mb-3 grid h-8 w-8 place-items-center rounded-lg bg-ink font-serif text-base font-bold text-ink-inverse">
+    <aside className="flex h-full w-[64px] shrink-0 flex-col items-center border-r border-line bg-raised">
+      <div className="mb-4 mt-3 grid h-9 w-9 place-items-center rounded-xl bg-ink font-serif text-[15px] font-bold text-ink-inverse shadow-card">
         A
       </div>
 
@@ -58,9 +66,20 @@ export function Rail({
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5h10M9 12h10M9 19h10M4.5 5h.01M4.5 12h.01M4.5 19h.01" />
           </svg>
         </RailButton>
+
+        <RailButton
+          active={view === "archive"}
+          label="Archive"
+          onClick={onOpenArchive}
+          badge={archiveCount}
+        >
+          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 7h18M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+          </svg>
+        </RailButton>
       </nav>
 
-      <div className="mt-auto mb-3">
+      <div className="mt-auto mb-4">
         <RailButton
           active={view === "settings"}
           label="Settings"

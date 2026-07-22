@@ -50,6 +50,21 @@ export interface AssignmentMeta {
   archived: boolean;
 }
 
+/** Per-connector offline cache / sync metadata. */
+export interface ConnectorSyncState {
+  connectorId: string;
+  lastSyncedAt?: string;
+  lastError?: string;
+}
+
+/** Result of refreshing assignments (live and/or offline cache). */
+export interface AssignmentSyncResult {
+  assignments: Assignment[];
+  fromCache: boolean;
+  lastSyncedAt?: string;
+  errors: string[];
+}
+
 /** A stored capture, wrapping the connector's CaptureResult with an id/time. */
 export interface CaptureRecord {
   id: number;
@@ -97,13 +112,15 @@ export interface HubApi {
     }): Promise<Result<SavedConnector>>;
     remove(id: string): Promise<Result<void>>;
     reauthenticate(id: string): Promise<Result<SavedConnector>>;
-    getCredentials(id: string): Promise<Result<Record<string, unknown>>>;
   };
   assignments: {
     list(connectorId: string): Promise<Result<Assignment[]>>;
     get(connectorId: string, assignmentId: string): Promise<Result<AssignmentDetail>>;
+    listCached(connectorId?: string): Promise<Result<Assignment[]>>;
+    sync(connectorIds: string[]): Promise<Result<AssignmentSyncResult>>;
     listMeta(): Promise<Result<AssignmentMeta[]>>;
     setArchived(key: string, archived: boolean): Promise<Result<AssignmentMeta>>;
+    listSyncStates(): Promise<Result<ConnectorSyncState[]>>;
   };
   classes: {
     list(): Promise<Result<ClassRecord[]>>;
@@ -137,6 +154,9 @@ export interface HubApi {
   };
   external: {
     open(url: string): Promise<Result<void>>;
+  };
+  security: {
+    encryptionAvailable(): Promise<Result<boolean>>;
   };
 }
 

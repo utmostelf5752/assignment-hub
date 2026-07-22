@@ -198,7 +198,9 @@ export function AssignmentDetail({
 
   if (openRecord) {
     return (
-      <CaptureReportView record={openRecord} onClose={() => setOpenRecord(null)} />
+      <div className="relative h-full">
+        <CaptureReportView record={openRecord} onClose={() => setOpenRecord(null)} />
+      </div>
     );
   }
 
@@ -222,8 +224,7 @@ export function AssignmentDetail({
         onConfirm={() => void runCapture()}
       />
 
-      <div className="app-drag h-12 w-full" />
-      <div className="mx-auto max-w-[640px] px-11 pb-16">
+      <div className="mx-auto max-w-[640px] px-11 pb-16 pt-6">
         <header className="border-b border-line pb-6">
           <div className="flex items-start justify-between gap-5">
             <h1 className="font-serif text-[29px] font-semibold leading-[1.12] tracking-tight text-ink">

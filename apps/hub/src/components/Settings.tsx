@@ -317,7 +317,15 @@ export function Settings({
   onClassesChanged: () => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [encryptionOn, setEncryptionOn] = useState<boolean | null>(null);
   const existingTypeIds = new Set(connectors.map((c) => c.typeId));
+
+  useEffect(() => {
+    void api.security
+      .encryptionAvailable()
+      .then(setEncryptionOn)
+      .catch(() => setEncryptionOn(false));
+  }, []);
 
   const remove = async (id: string) => {
     setBusyId(id);
@@ -341,12 +349,31 @@ export function Settings({
 
   return (
     <div className="scroll-slim h-full overflow-y-auto">
-      <div className="app-drag h-12 w-full" />
-      <div className="mx-auto max-w-3xl px-11 pb-16">
+      <div className="mx-auto max-w-3xl px-11 pb-16 pt-6">
         <h1 className="font-serif text-[28px] font-semibold tracking-tight text-ink">Settings</h1>
         <p className="mt-1 text-sm text-ink-faint">
           Manage connectors and class colors for assignment cards.
         </p>
+
+        <section className="mt-6 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
+          <div className="flex items-start gap-3">
+            <span
+              className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                encryptionOn ? "bg-emerald-600" : "bg-amber-600"
+              }`}
+            />
+            <div>
+              <p className="text-sm font-semibold text-ink">Credential security</p>
+              <p className="mt-0.5 text-sm text-ink-faint">
+                {encryptionOn === null
+                  ? "Checking OS secret store…"
+                  : encryptionOn
+                    ? "Connector tokens are encrypted at rest with the macOS Keychain (Electron safeStorage)."
+                    : "OS encryption is unavailable in this environment. Credentials are stored locally; enable Keychain access on macOS for stronger protection."}
+              </p>
+            </div>
+          </div>
+        </section>
 
         <ClassesSection
           classes={classes}

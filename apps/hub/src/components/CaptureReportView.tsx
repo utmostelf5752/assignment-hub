@@ -221,14 +221,14 @@ export function CaptureReportView({
   }, [reportPath, record]);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-paper">
-      <div className="app-drag flex h-12 shrink-0 items-end justify-between border-b border-line px-6 pb-2">
-        <div className="app-no-drag min-w-0">
+    <div className="absolute inset-0 z-40 flex flex-col bg-paper">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-6">
+        <div className="min-w-0">
           <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.11em] text-ink-faint">
             Capture · {formatDateTime(record.capturedAt)}
           </p>
         </div>
-        <div className="app-no-drag flex gap-2">
+        <div className="flex gap-2">
           {record.result.path && (
             <Button
               variant="ghost"

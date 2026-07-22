@@ -10,7 +10,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 
 import type { AuthCredentials, AssignmentDetail } from "@assignment-hub/plugin-api";
-import type { Result } from "../src/types";
+import type { AssignmentSyncResult, Result } from "../src/types";
 import {
   getActiveCapture,
   runCodexCapture,
@@ -19,6 +19,7 @@ import {
   type CaptureSeed,
 } from "./codex-capture";
 import { ConnectorRegistry } from "./registry";
+import { credentialsEncryptionAvailable } from "./secrets";
 import type { Store } from "./store";
 
 function broadcastProgress(event: CaptureProgressEvent): void {
@@ -140,26 +141,88 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
     return refreshed;
   });
 
-  handle("connectors:getCredentials", async (rawId) => {
-    const stored = store.getConnector(String(rawId));
-    return stored?.credentials ?? {};
-  });
-
   // --- Assignments ----------------------------------------------------------
   handle("assignments:list", async (rawConnectorId) => {
     const connectorId = String(rawConnectorId);
-    const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
-    const assignments = await instance.listAssignments();
-    store.saveAssignments(connectorId, assignments);
-    return assignments;
+    try {
+      const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
+      const assignments = await instance.listAssignments();
+      store.saveAssignments(connectorId, assignments);
+      return assignments;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      store.setSyncState(connectorId, { lastError: message });
+      const cached = store.listCachedAssignments(connectorId);
+      if (cached.length > 0) return cached;
+      throw err;
+    }
+  });
+
+  handle("assignments:listCached", async (rawConnectorId) => {
+    if (rawConnectorId === undefined || rawConnectorId === null) {
+      return store.listCachedAssignments();
+    }
+    return store.listCachedAssignments(String(rawConnectorId));
+  });
+
+  handle("assignments:sync", async (rawConnectorIds) => {
+    const connectorIds = Array.isArray(rawConnectorIds)
+      ? rawConnectorIds.map(String)
+      : [];
+    const errors: string[] = [];
+    let anyLive = false;
+
+    for (const connectorId of connectorIds) {
+      const stored = store.getConnector(connectorId);
+      if (!stored?.connected) continue;
+      try {
+        const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
+        const assignments = await instance.listAssignments();
+        store.saveAssignments(connectorId, assignments);
+        anyLive = true;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        store.setSyncState(connectorId, { lastError: message });
+        errors.push(`${stored.name}: ${message}`);
+      }
+    }
+
+    const assignments = store
+      .listCachedAssignments()
+      .filter((a) => connectorIds.includes(a.connectorId));
+    assignments.sort((a, b) => dueSortValue(a) - dueSortValue(b));
+
+    const syncStates = store.listSyncStates().filter((s) =>
+      connectorIds.includes(s.connectorId),
+    );
+    const lastSyncedAt = syncStates
+      .map((s) => s.lastSyncedAt)
+      .filter((v): v is string => Boolean(v))
+      .sort()
+      .at(-1);
+
+    const result: AssignmentSyncResult = {
+      assignments,
+      fromCache: !anyLive && assignments.length > 0,
+      lastSyncedAt,
+      errors,
+    };
+    return result;
   });
 
   handle("assignments:get", async (rawConnectorId, rawAssignmentId) => {
     const connectorId = String(rawConnectorId);
-    const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
-    const detail = await instance.getAssignment(String(rawAssignmentId));
-    store.saveAssignmentDetail(detail);
-    return detail;
+    const assignmentId = String(rawAssignmentId);
+    try {
+      const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
+      const detail = await instance.getAssignment(assignmentId);
+      store.saveAssignmentDetail(detail);
+      return detail;
+    } catch (err) {
+      const cached = store.getCachedAssignmentDetail(connectorId, assignmentId);
+      if (cached) return cached;
+      throw err;
+    }
   });
 
   handle("assignments:listMeta", async () => store.listAssignmentMeta());
@@ -167,6 +230,8 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
   handle("assignments:setArchived", async (rawKey, rawArchived) => {
     return store.setAssignmentArchived(String(rawKey), Boolean(rawArchived));
   });
+
+  handle("assignments:listSyncStates", async () => store.listSyncStates());
 
   // --- Classes --------------------------------------------------------------
   handle("classes:list", async () => store.listClasses());
@@ -197,15 +262,19 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
     const discovered: Array<{ sourceKey: string; name: string; code?: string }> = [];
 
     for (const connector of connected) {
-      const instance = await resolveAuthenticatedInstance(store, registry, connector.id);
-      if (typeof instance.listCourses !== "function") continue;
-      const courses = await instance.listCourses();
-      for (const course of courses) {
-        discovered.push({
-          sourceKey: `${connector.typeId}:${course.id}`,
-          name: course.name,
-          code: course.code,
-        });
+      try {
+        const instance = await resolveAuthenticatedInstance(store, registry, connector.id);
+        if (typeof instance.listCourses !== "function") continue;
+        const courses = await instance.listCourses();
+        for (const course of courses) {
+          discovered.push({
+            sourceKey: `${connector.typeId}:${course.id}`,
+            name: course.name,
+            code: course.code,
+          });
+        }
+      } catch {
+        // Keep previously synced classes when a connector is offline.
       }
     }
 
@@ -216,10 +285,16 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
   handle("submissions:list", async (rawConnectorId, rawAssignmentId) => {
     const connectorId = String(rawConnectorId);
     const assignmentId = String(rawAssignmentId);
-    const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
-    const submissions = await instance.listSubmissions(assignmentId);
-    store.saveSubmissions(assignmentId, submissions);
-    return submissions;
+    try {
+      const instance = await resolveAuthenticatedInstance(store, registry, connectorId);
+      const submissions = await instance.listSubmissions(assignmentId);
+      store.saveSubmissions(assignmentId, submissions);
+      return submissions;
+    } catch (err) {
+      const cached = store.listCachedSubmissions(assignmentId);
+      if (cached.length > 0) return cached;
+      throw err;
+    }
   });
 
   // --- Capture --------------------------------------------------------------
@@ -239,6 +314,7 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
     const seed = await buildCaptureSeed(instance, detail);
     const emit = (event: CaptureProgressEvent) => broadcastProgress(event);
 
+    // Codex (or the demo simulator) is the only scan path from the hub UI.
     const result =
       connectorId === "dummy" || instance.id === "dummy"
         ? await runDummyCapture({ connectorId, seed, emit })
@@ -286,7 +362,12 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
   });
 
   handle("files:open", async (rawPath) => {
-    const errMsg = await shell.openPath(String(rawPath));
+    const filePath = path.resolve(String(rawPath));
+    // Only open local filesystem paths — never remote URLs via shell.openPath.
+    if (/^[a-z][a-z0-9+.-]*:/i.test(String(rawPath)) && !filePath.startsWith("/")) {
+      throw new Error("Remote URLs must be opened with external.open");
+    }
+    const errMsg = await shell.openPath(filePath);
     if (errMsg) throw new Error(errMsg);
     return undefined;
   });
@@ -304,6 +385,16 @@ export function registerIpc(store: Store, registry: ConnectorRegistry): void {
     await shell.openExternal(url.toString());
     return undefined;
   });
+
+  handle("security:encryptionAvailable", async () =>
+    credentialsEncryptionAvailable(),
+  );
+}
+
+function dueSortValue(a: { dueAt?: string }): number {
+  if (!a.dueAt) return Number.POSITIVE_INFINITY;
+  const t = new Date(a.dueAt).getTime();
+  return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
 }
 
 async function resolveAuthenticatedInstance(
