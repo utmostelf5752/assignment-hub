@@ -144,7 +144,7 @@ function MarkdownReport({
       const text = heading[2]!;
       if (level === 1) {
         elements.push(
-          <h1 key={`h-${idx}`} className="mt-2 mb-3 font-serif text-[26px] font-semibold tracking-tight text-ink">
+          <h1 key={`h-${idx}`} className="mt-2 mb-3 text-[26px] font-semibold tracking-tight text-ink">
             {text}
           </h1>,
         );
@@ -221,10 +221,10 @@ export function CaptureReportView({
   }, [reportPath, record]);
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col bg-paper">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-6">
+    <div className="absolute inset-0 z-40 flex flex-col bg-paper surface-grain">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line/70 bg-card/90 px-6 backdrop-blur-md">
         <div className="min-w-0">
-          <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.11em] text-ink-faint">
+          <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
             Capture · {formatDateTime(record.capturedAt)}
           </p>
         </div>
@@ -245,7 +245,7 @@ export function CaptureReportView({
       </div>
 
       <div className="scroll-slim flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[640px] px-11 py-10">
+        <div className="mx-auto max-w-[640px] px-11 py-10 anim-fade-in">
           {error && <ErrorBanner message={error} />}
           {markdown === null ? (
             <div className="flex justify-center py-20 text-ink-faint">

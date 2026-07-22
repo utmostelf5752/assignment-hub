@@ -8,8 +8,7 @@ interface CredRow {
   value: string;
 }
 
-const inputClass =
-  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-ink/40 focus:outline-none focus:ring-1 focus:ring-ink/20";
+const inputClass = "control-field";
 
 function ClassesSection({
   classes,
@@ -121,7 +120,7 @@ function ClassesSection({
           {classes.map((c) => (
             <li
               key={c.id}
-              className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card"
+              className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 shadow-xs"
               style={{ borderLeftWidth: 4, borderLeftColor: c.color }}
             >
               <label className="relative shrink-0 cursor-pointer" title="Pick color">
@@ -210,15 +209,15 @@ function AddConnectorForm({
 
   if (selectable.length === 0) {
     return (
-      <div className="rounded-xl border border-line bg-surface p-5 text-sm text-ink-soft">
+      <div className="rounded-xl border border-line bg-card p-5 text-sm text-ink-soft">
         All discovered connectors are already configured.
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-5 shadow-card">
-      <h3 className="font-serif text-base font-semibold text-ink">Add a connector</h3>
+    <div className="rounded-xl border border-line bg-card p-5 shadow-xs">
+      <h3 className="text-base font-semibold tracking-tight text-ink">Add a connector</h3>
 
       {error && (
         <div className="mt-3">
@@ -348,18 +347,18 @@ export function Settings({
   };
 
   return (
-    <div className="scroll-slim h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-11 pb-16 pt-6">
-        <h1 className="font-serif text-[28px] font-semibold tracking-tight text-ink">Settings</h1>
+    <div className="scroll-slim h-full overflow-y-auto surface-grain">
+      <div className="mx-auto max-w-3xl px-11 pb-16 pt-7 anim-fade-in">
+        <h1 className="text-[28px] font-semibold tracking-tight text-ink">Settings</h1>
         <p className="mt-1 text-sm text-ink-faint">
           Manage connectors and class colors for assignment cards.
         </p>
 
-        <section className="mt-6 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
+        <section className="mt-6 rounded-xl border border-line bg-card px-4 py-3 shadow-xs">
           <div className="flex items-start gap-3">
             <span
-              className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
-                encryptionOn ? "bg-emerald-600" : "bg-amber-600"
+              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                encryptionOn ? "bg-success anim-status-pulse" : "bg-warning"
               }`}
             />
             <div>
@@ -397,15 +396,15 @@ export function Settings({
               {connectors.map((c) => (
                 <li
                   key={c.id}
-                  className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3 shadow-card"
+                  className="flex items-center justify-between gap-4 rounded-xl border border-line bg-card px-4 py-3 shadow-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-semibold text-ink">{c.name}</span>
                       {c.connected ? (
-                        <Badge className="bg-raised text-ink-soft ring-line">connected</Badge>
+                        <Badge tone="success">connected</Badge>
                       ) : (
-                        <Badge className="bg-ink text-ink-inverse ring-ink">disconnected</Badge>
+                        <Badge tone="danger">disconnected</Badge>
                       )}
                     </div>
                     <p className="mt-0.5 truncate font-mono text-[11.5px] text-ink-faint">

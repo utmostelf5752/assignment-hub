@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Assignment, ClassRecord } from "../types";
 import { dueRelative, dueToneClass, formatDate } from "../lib/format";
-import { EmptyState, ErrorBanner, Spinner, Tag } from "./ui";
+import { EmptyState, ErrorBanner, Spinner, StatusDot, Tag } from "./ui";
 
 /** Key that uniquely identifies an assignment across connectors. */
 export function assignmentKey(a: Pick<Assignment, "connectorId" | "id">): string {
@@ -106,13 +106,15 @@ export function AssignmentList({
   const dueSoon = assignments.filter((a) => dueRelative(a.dueAt).tone === "soon").length;
 
   return (
-    <section className="flex h-full w-[384px] shrink-0 flex-col border-r border-line bg-paper">
-      <header className="px-5 pb-3 pt-4">
+    <section className="surface-grain flex h-full w-[360px] shrink-0 flex-col border-r border-line bg-card">
+      <header className="px-4 pb-3 pt-4">
         <div className="flex items-center justify-between gap-3">
           {connectorNames.length > 0 ? (
-            <span className="inline-flex max-w-[220px] items-center gap-2 truncate rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] text-ink-soft shadow-card">
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${fromCache ? "bg-amber-600" : "bg-ink"}`}
+            <span className="inline-flex max-w-[220px] items-center gap-2 truncate rounded-lg border border-line/80 bg-background/70 px-2 py-1 text-[11px] text-ink-soft">
+              <StatusDot
+                tone={fromCache ? "warning" : "success"}
+                pulse={Boolean(fromCache) || loading}
+                title={fromCache ? "Offline cache" : "Live"}
               />
               <span className="truncate">{connectorNames.join(" · ")}</span>
             </span>
@@ -123,7 +125,7 @@ export function AssignmentList({
             <button
               onClick={onRefresh}
               disabled={loading}
-              className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-raised hover:text-ink disabled:opacity-50"
+              className="rounded-lg p-1.5 text-ink-faint transition-colors duration-150 hover:bg-accent hover:text-ink disabled:opacity-[0.64]"
               title="Sync now"
             >
               {loading ? (
@@ -137,14 +139,12 @@ export function AssignmentList({
           )}
         </div>
 
-        <div className="mt-3 flex items-end justify-between">
-          <h1 className="font-serif text-[22px] font-semibold tracking-tight text-ink">
-            {title}
-          </h1>
-        </div>
+        <h1 className="mt-3 text-[22px] font-semibold tracking-tight text-ink">
+          {title}
+        </h1>
 
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-ink-faint shadow-card transition-shadow focus-within:border-ink/25 focus-within:shadow-pop">
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-ink-faint shadow-xs transition-shadow duration-150 focus-within:border-ring/50 focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ring)_18%,transparent)]">
+          <svg className="h-4 w-4 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <circle cx="11" cy="11" r="7" />
             <path strokeLinecap="round" d="m20 20-3.5-3.5" />
           </svg>
@@ -164,7 +164,7 @@ export function AssignmentList({
           </p>
           {mode === "active" && (
             <p
-              className={`font-mono text-[10.5px] ${fromCache ? "text-amber-700" : "text-ink-faint"}`}
+              className={`font-mono text-[10.5px] ${fromCache ? "text-warning-foreground" : "text-ink-faint"}`}
               title={lastSyncedAt}
             >
               {formatSyncLabel(lastSyncedAt, fromCache)}
@@ -173,9 +173,9 @@ export function AssignmentList({
         </div>
       </header>
 
-      <div className="scroll-slim flex-1 overflow-y-auto px-3 pb-4">
+      <div className="scroll-slim flex-1 overflow-y-auto px-2.5 pb-4">
         {error && (
-          <div className="p-2">
+          <div className="p-1.5">
             <ErrorBanner message={error} />
           </div>
         )}
@@ -197,61 +197,64 @@ export function AssignmentList({
           </p>
         )}
 
-        <ul className="space-y-1.5">
-          {filtered.map((a) => {
+        <ul className="space-y-1">
+          {filtered.map((a, index) => {
             const active = assignmentKey(a) === selectedKey;
             const classRecord = findClass(classes, a);
             const borderColor = classRecord?.color;
             const classLabel = a.className || classRecord?.code || classRecord?.name;
             return (
-              <li key={assignmentKey(a)}>
+              <li
+                key={assignmentKey(a)}
+                className="anim-fade-in"
+                style={{ animationDelay: `${Math.min(index, 12) * 18}ms` }}
+              >
                 <div
                   style={
                     borderColor
-                      ? { borderColor, borderWidth: 1.5 }
+                      ? {
+                          boxShadow: active
+                            ? `inset 3px 0 0 ${borderColor}`
+                            : `inset 2px 0 0 ${borderColor}`,
+                        }
                       : undefined
                   }
-                  className={`group relative rounded-xl border transition-all duration-150 ${
+                  className={`group relative rounded-xl border transition-all duration-150 ease-soft ${
                     active
-                      ? "bg-surface shadow-card"
-                      : borderColor
-                        ? "bg-transparent hover:bg-surface/80"
-                        : "border-transparent hover:border-line hover:bg-surface/80"
-                  } ${active && !borderColor ? "border-ink/20" : ""}`}
+                      ? "border-primary/20 bg-primary/8 shadow-xs"
+                      : "border-transparent hover:border-line hover:bg-accent/70"
+                  }`}
                 >
-                  {active && !borderColor && (
-                    <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-ink" />
-                  )}
                   <button
                     onClick={() => onSelect(a)}
-                    className="w-full px-4 py-3 pr-10 text-left"
+                    className="w-full px-3.5 py-2.5 pr-10 text-left"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <h2 className="font-serif text-[15px] font-semibold leading-snug text-ink">
+                      <h2 className="text-[14px] font-semibold leading-snug tracking-tight text-ink">
                         {a.title}
                       </h2>
                       {a.requiresExternalCapture && (
-                        <span className="mt-0.5 shrink-0 text-ink" title="Requires external capture">
-                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                        <span className="mt-0.5 shrink-0 text-primary" title="Requires external capture">
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M13 3 4 14h6l-1 7 9-11h-6l1-7Z" />
                           </svg>
                         </span>
                       )}
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <DueLabel dueAt={a.dueAt} />
                       <span className="font-mono text-[11px] text-ink-faint">{formatDate(a.dueAt)}</span>
                     </div>
                     {(classLabel || a.submissionTypes.length > 0) && (
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <div className="mt-2 flex flex-wrap gap-1.5">
                         {classLabel && (
                           <Tag
                             style={
                               borderColor
                                 ? {
-                                    borderColor,
+                                    borderColor: `${borderColor}55`,
                                     color: borderColor,
-                                    backgroundColor: `${borderColor}14`,
+                                    backgroundColor: `${borderColor}12`,
                                   }
                                 : undefined
                             }
@@ -259,7 +262,7 @@ export function AssignmentList({
                             {classLabel}
                           </Tag>
                         )}
-                        {a.submissionTypes.map((t) => (
+                        {a.submissionTypes.slice(0, 2).map((t) => (
                           <Tag key={t}>{t}</Tag>
                         ))}
                       </div>
@@ -270,7 +273,7 @@ export function AssignmentList({
                       type="button"
                       title="Archive"
                       onClick={() => onArchive(a)}
-                      className="absolute right-2 top-2 rounded-md p-1.5 text-ink-faint opacity-0 transition-opacity hover:bg-raised hover:text-ink group-hover:opacity-100 focus:opacity-100"
+                      className="absolute right-1.5 top-1.5 rounded-md p-1.5 text-ink-faint opacity-0 transition-all duration-150 hover:bg-background hover:text-ink group-hover:opacity-100 focus:opacity-100"
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3 7h18M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
@@ -282,7 +285,7 @@ export function AssignmentList({
                       type="button"
                       title="Restore from archive"
                       onClick={() => onUnarchive(a)}
-                      className="absolute right-2 top-2 rounded-md p-1.5 text-ink-faint opacity-0 transition-opacity hover:bg-raised hover:text-ink group-hover:opacity-100 focus:opacity-100"
+                      className="absolute right-1.5 top-1.5 rounded-md p-1.5 text-ink-faint opacity-0 transition-all duration-150 hover:bg-background hover:text-ink group-hover:opacity-100 focus:opacity-100"
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />

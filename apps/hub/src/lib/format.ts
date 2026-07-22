@@ -24,10 +24,6 @@ export function formatDateTime(iso?: string): string {
   });
 }
 
-/**
- * Urgency band for a due date. In the monochrome theme this drives weight and
- * darkness (not hue): `over` is the heaviest, `far` the lightest.
- */
 export type DueTone = "over" | "soon" | "far" | "none";
 
 export interface DueInfo {
@@ -54,17 +50,17 @@ export function dueRelative(iso?: string): DueInfo {
   };
 }
 
-/** Tailwind classes for a due tone: text + the leading dot. Pure monochrome. */
+/** Semantic due tones inspired by T3 status colors — restrained, not neon. */
 export function dueToneClass(tone: DueTone): { text: string; dot: string } {
   switch (tone) {
     case "over":
-      return { text: "text-ink font-semibold", dot: "bg-ink" };
+      return { text: "font-semibold text-destructive-foreground", dot: "bg-destructive" };
     case "soon":
-      return { text: "text-ink font-medium", dot: "bg-ink/70" };
+      return { text: "font-medium text-warning-foreground", dot: "bg-warning" };
     case "far":
-      return { text: "text-ink-faint font-medium", dot: "bg-ink-faint" };
+      return { text: "font-medium text-ink-faint", dot: "bg-ink-faint" };
     default:
-      return { text: "text-ink-faint font-medium", dot: "bg-ink-faint/60" };
+      return { text: "font-medium text-ink-faint", dot: "bg-ink-faint/60" };
   }
 }
 
@@ -85,15 +81,13 @@ export function basename(p: string): string {
   return p.split(/[\\/]/).pop() || p;
 }
 
-// Monochrome status pills. "missing" is the loudest (needs action); "graded"
-// and "submitted" are quiet outlines; "late" carries a heavier border.
 const STATUS_STYLES: Record<Submission["status"], string> = {
-  graded: "bg-raised text-ink-soft ring-line",
-  submitted: "bg-raised text-ink-soft ring-line",
-  late: "bg-transparent text-ink ring-ink/40",
-  missing: "bg-ink text-ink-inverse ring-ink font-semibold",
+  graded: "bg-success/8 text-success-foreground border-success/20",
+  submitted: "bg-info/8 text-info-foreground border-info/20",
+  late: "bg-warning/8 text-warning-foreground border-warning/25",
+  missing: "bg-destructive/8 text-destructive-foreground border-destructive/25 font-semibold",
 };
 
 export function statusStyle(status: Submission["status"]): string {
-  return STATUS_STYLES[status] ?? "bg-raised text-ink-soft ring-line";
+  return STATUS_STYLES[status] ?? "bg-muted text-ink-soft border-line";
 }
