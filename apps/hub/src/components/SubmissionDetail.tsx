@@ -1,4 +1,5 @@
 import type { Submission } from "../types";
+import { api } from "../api";
 import { formatBytes, formatDateTime, statusStyle } from "../lib/format";
 import { Badge } from "./ui";
 
@@ -35,7 +36,7 @@ export function SubmissionDetail({ submission }: { submission: Submission }) {
             URL
           </p>
           <button
-            onClick={() => void window.hub.files.open(s.url!)}
+            onClick={() => void api.external.open(s.url!)}
             className="truncate text-sm text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
             title={s.url}
           >

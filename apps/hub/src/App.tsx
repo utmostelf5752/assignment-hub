@@ -6,13 +6,12 @@ import type {
   ClassRecord,
   SavedConnector,
 } from "./types";
-import { Rail } from "./components/Rail";
+import { Titlebar } from "./components/Titlebar";
+import { Rail, type RailView } from "./components/Rail";
 import { AssignmentList, assignmentKey } from "./components/AssignmentList";
 import { AssignmentDetail } from "./components/AssignmentDetail";
 import { Settings } from "./components/Settings";
 import { Button, EmptyState } from "./components/ui";
-
-type View = "assignments" | "settings";
 
 /** Sort key: earliest due first; assignments without a due date sink to the end. */
 function dueSortValue(a: Assignment): number {
@@ -28,12 +27,14 @@ export default function App() {
   const [archivedKeys, setArchivedKeys] = useState<Set<string>>(new Set());
   const [bootstrapped, setBootstrapped] = useState(false);
 
-  const [view, setView] = useState<View>("assignments");
+  const [view, setView] = useState<RailView>("assignments");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [assignmentsLoading, setAssignmentsLoading] = useState(false);
   const [assignmentsError, setAssignmentsError] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>();
 
   const refreshConnectors = useCallback(async () => {
     const [saved, avail] = await Promise.all([
@@ -61,54 +62,84 @@ export default function App() {
       setClasses(synced);
       return synced;
     } catch {
-      // Fall back to whatever is already stored if sync fails (e.g. offline).
       return refreshMeta();
     }
   }, [refreshMeta]);
 
-  /** Load and merge assignments from every connected connector. */
+  /** Live sync with offline SQLite fallback. */
   const loadAssignments = useCallback(async (saved: SavedConnector[]) => {
     const connected = saved.filter((c) => c.connected);
     if (connected.length === 0) {
       setAssignments([]);
       setAssignmentsError(null);
+      setFromCache(false);
+      setLastSyncedAt(undefined);
       return;
     }
+
     setAssignmentsLoading(true);
     setAssignmentsError(null);
     try {
-      const results = await Promise.allSettled(
-        connected.map((c) => api.assignments.list(c.id)),
-      );
-      const merged: Assignment[] = [];
-      const errors: string[] = [];
-      results.forEach((r, i) => {
-        if (r.status === "fulfilled") {
-          merged.push(...r.value);
-        } else {
-          const name = connected[i].name;
-          errors.push(`${name}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
+      // Show cache immediately so the UI is useful while a live sync runs.
+      try {
+        const cached = await api.assignments.listCached();
+        const scoped = cached
+          .filter((a) => connected.some((c) => c.id === a.connectorId))
+          .sort((a, b) => dueSortValue(a) - dueSortValue(b));
+        if (scoped.length > 0) {
+          setAssignments(scoped);
+          setFromCache(true);
         }
-      });
-      merged.sort((a, b) => dueSortValue(a) - dueSortValue(b));
-      setAssignments(merged);
+      } catch {
+        // Ignore cache warm failures.
+      }
 
-      // Pull courses from Canvas (and other connectors) so Settings/colors stay current.
+      const result = await api.assignments.sync(connected.map((c) => c.id));
+      const merged = [...result.assignments].sort(
+        (a, b) => dueSortValue(a) - dueSortValue(b),
+      );
+      setAssignments(merged);
+      setFromCache(result.fromCache);
+      setLastSyncedAt(result.lastSyncedAt);
+
       try {
         const synced = await api.classes.syncFromConnectors();
         setClasses(synced);
       } catch {
-        // Ignore sync failures here; assignment list still succeeded.
+        // Classes already have an offline fallback path.
       }
 
-      // Only surface an error if nothing loaded at all; partial failures stay quiet.
-      setAssignmentsError(merged.length === 0 && errors.length > 0 ? errors.join("\n") : null);
+      if (result.errors.length > 0) {
+        const prefix = result.fromCache
+          ? "Showing offline cache. Sync issues:\n"
+          : "Some sources failed to sync:\n";
+        setAssignmentsError(prefix + result.errors.join("\n"));
+      } else {
+        setAssignmentsError(null);
+      }
+    } catch (e) {
+      try {
+        const cached = await api.assignments.listCached();
+        const scoped = cached
+          .filter((a) => connected.some((c) => c.id === a.connectorId))
+          .sort((a, b) => dueSortValue(a) - dueSortValue(b));
+        setAssignments(scoped);
+        setFromCache(scoped.length > 0);
+        setAssignmentsError(
+          scoped.length > 0
+            ? `Offline — showing cached assignments.\n${e instanceof Error ? e.message : String(e)}`
+            : e instanceof Error
+              ? e.message
+              : String(e),
+        );
+      } catch {
+        setAssignmentsError(e instanceof Error ? e.message : String(e));
+      }
     } finally {
       setAssignmentsLoading(false);
     }
   }, []);
 
-  // Initial bootstrap.
   useEffect(() => {
     void (async () => {
       const saved = await refreshConnectors();
@@ -127,15 +158,29 @@ export default function App() {
     [assignments, archivedKeys],
   );
 
+  const archivedAssignments = useMemo(
+    () => assignments.filter((a) => archivedKeys.has(assignmentKey(a))),
+    [assignments, archivedKeys],
+  );
+
+  const listForView = view === "archive" ? archivedAssignments : visibleAssignments;
+
   const selected = useMemo(() => {
     if (!selectedKey) return null;
-    return visibleAssignments.find((a) => assignmentKey(a) === selectedKey) ?? null;
-  }, [visibleAssignments, selectedKey]);
+    return listForView.find((a) => assignmentKey(a) === selectedKey) ?? null;
+  }, [listForView, selectedKey]);
 
   const connectorNames = useMemo(
     () => connectors.filter((c) => c.connected).map((c) => c.name),
     [connectors],
   );
+
+  const titleSubtitle = useMemo(() => {
+    if (view === "settings") return "Settings";
+    if (view === "archive") return "Archive";
+    if (fromCache) return "Offline";
+    return connectorNames[0];
+  }, [view, fromCache, connectorNames]);
 
   const handleRefresh = useCallback(() => {
     void loadAssignments(connectors);
@@ -145,7 +190,6 @@ export default function App() {
     const saved = await refreshConnectors();
     await loadAssignments(saved);
     await syncClasses();
-    // Drop the selection if its assignment's connector is gone.
     setSelectedKey((prev) =>
       prev && saved.some((c) => c.connected && prev.startsWith(`${c.id}:`)) ? prev : null,
     );
@@ -155,78 +199,106 @@ export default function App() {
     await refreshMeta();
   }, [refreshMeta]);
 
-  const handleArchive = useCallback(
-    async (a: Assignment) => {
-      const key = assignmentKey(a);
-      await api.assignments.setArchived(key, true);
-      setArchivedKeys((prev) => {
-        const next = new Set(prev);
-        next.add(key);
-        return next;
-      });
-      setSelectedKey((prev) => (prev === key ? null : prev));
-    },
-    [],
-  );
+  const handleArchive = useCallback(async (a: Assignment) => {
+    const key = assignmentKey(a);
+    await api.assignments.setArchived(key, true);
+    setArchivedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+    setSelectedKey((prev) => (prev === key ? null : prev));
+  }, []);
+
+  const handleUnarchive = useCallback(async (a: Assignment) => {
+    const key = assignmentKey(a);
+    await api.assignments.setArchived(key, false);
+    setArchivedKeys((prev) => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-paper text-ink">
-      <Rail
-        view={view}
-        onOpenAssignments={() => setView("assignments")}
-        onOpenSettings={() => setView("settings")}
-      />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-paper text-ink">
+      <Titlebar subtitle={titleSubtitle} />
 
-      {view === "settings" ? (
-        <main className="flex-1 bg-paper">
-          <Settings
-            connectors={connectors}
-            available={available}
-            classes={classes}
-            onChanged={handleSettingsChanged}
-            onClassesChanged={handleClassesChanged}
-          />
-        </main>
-      ) : !bootstrapped ? (
-        <main className="flex-1" />
-      ) : connectorNames.length === 0 ? (
-        <main className="flex-1">
-          <EmptyState
-            title="No connected sources"
-            hint="Add and connect a source to start pulling in assignments."
-            action={<Button onClick={() => setView("settings")}>Open settings</Button>}
-          />
-        </main>
-      ) : (
-        <>
-          <AssignmentList
-            connectorNames={connectorNames}
-            assignments={visibleAssignments}
-            classes={classes}
-            selectedKey={selectedKey}
-            loading={assignmentsLoading}
-            error={assignmentsError}
-            onSelect={(a) => setSelectedKey(assignmentKey(a))}
-            onRefresh={handleRefresh}
-            onArchive={handleArchive}
-          />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <Rail
+          view={view}
+          archiveCount={archivedAssignments.length}
+          onOpenAssignments={() => {
+            setView("assignments");
+            setSelectedKey(null);
+          }}
+          onOpenArchive={() => {
+            setView("archive");
+            setSelectedKey(null);
+          }}
+          onOpenSettings={() => setView("settings")}
+        />
+
+        {view === "settings" ? (
           <main className="flex-1 bg-paper">
-            {selected ? (
-              <AssignmentDetail
-                key={selectedKey ?? undefined}
-                connectorId={selected.connectorId}
-                assignmentId={selected.id}
-                assignment={selected}
-              />
-            ) : (
-              <EmptyState
-                title="Select an assignment"
-                hint="Choose an assignment from the list to see instructions, submissions, and captures."
-              />
-            )}
+            <Settings
+              connectors={connectors}
+              available={available}
+              classes={classes}
+              onChanged={handleSettingsChanged}
+              onClassesChanged={handleClassesChanged}
+            />
           </main>
-        </>
-      )}
+        ) : !bootstrapped ? (
+          <main className="flex-1" />
+        ) : connectorNames.length === 0 ? (
+          <main className="flex-1">
+            <EmptyState
+              title="No connected sources"
+              hint="Add and connect a source to start pulling in assignments."
+              action={<Button onClick={() => setView("settings")}>Open settings</Button>}
+            />
+          </main>
+        ) : (
+          <>
+            <AssignmentList
+              title={view === "archive" ? "Archive" : "Assignments"}
+              mode={view === "archive" ? "archive" : "active"}
+              connectorNames={connectorNames}
+              assignments={listForView}
+              classes={classes}
+              selectedKey={selectedKey}
+              loading={assignmentsLoading}
+              error={view === "assignments" ? assignmentsError : null}
+              fromCache={fromCache}
+              lastSyncedAt={lastSyncedAt}
+              onSelect={(a) => setSelectedKey(assignmentKey(a))}
+              onRefresh={view === "assignments" ? handleRefresh : undefined}
+              onArchive={view === "assignments" ? handleArchive : undefined}
+              onUnarchive={view === "archive" ? handleUnarchive : undefined}
+            />
+            <main className="flex-1 bg-paper">
+              {selected ? (
+                <AssignmentDetail
+                  key={selectedKey ?? undefined}
+                  connectorId={selected.connectorId}
+                  assignmentId={selected.id}
+                  assignment={selected}
+                />
+              ) : (
+                <EmptyState
+                  title={view === "archive" ? "Select an archived assignment" : "Select an assignment"}
+                  hint={
+                    view === "archive"
+                      ? "Choose an item to review it, or restore it back to your active list."
+                      : "Choose an assignment from the list to see instructions, submissions, and captures."
+                  }
+                />
+              )}
+            </main>
+          </>
+        )}
+      </div>
     </div>
   );
 }

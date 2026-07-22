@@ -22,17 +22,20 @@ export const api = {
     remove: async (id: string) => unwrap(await hub.connectors.remove(id)),
     reauthenticate: async (id: string) =>
       unwrap(await hub.connectors.reauthenticate(id)),
-    getCredentials: async (id: string) =>
-      unwrap(await hub.connectors.getCredentials(id)),
   },
   assignments: {
     list: async (connectorId: string) =>
       unwrap(await hub.assignments.list(connectorId)),
     get: async (connectorId: string, assignmentId: string) =>
       unwrap(await hub.assignments.get(connectorId, assignmentId)),
+    listCached: async (connectorId?: string) =>
+      unwrap(await hub.assignments.listCached(connectorId)),
+    sync: async (connectorIds: string[]) =>
+      unwrap(await hub.assignments.sync(connectorIds)),
     listMeta: async () => unwrap(await hub.assignments.listMeta()),
     setArchived: async (key: string, archived: boolean) =>
       unwrap(await hub.assignments.setArchived(key, archived)),
+    listSyncStates: async () => unwrap(await hub.assignments.listSyncStates()),
   },
   classes: {
     list: async () => unwrap(await hub.classes.list()),
@@ -64,5 +67,8 @@ export const api = {
   },
   external: {
     open: async (url: string) => unwrap(await hub.external.open(url)),
+  },
+  security: {
+    encryptionAvailable: async () => unwrap(await hub.security.encryptionAvailable()),
   },
 };

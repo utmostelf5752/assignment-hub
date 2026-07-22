@@ -19,8 +19,14 @@ import type {
   AssignmentMeta,
   CaptureRecord,
   ClassRecord,
+  ConnectorSyncState,
   SavedConnector,
 } from "../src/types";
+import {
+  decryptCredentials,
+  encryptCredentials,
+  isEncryptedCredentials,
+} from "./secrets";
 
 export interface StoredConnector extends SavedConnector {
   credentials: Record<string, unknown>;
@@ -48,8 +54,14 @@ export interface Store {
   removeConnector(id: string): void;
 
   saveAssignments(connectorId: string, assignments: Assignment[]): void;
+  listCachedAssignments(connectorId?: string): Assignment[];
   saveAssignmentDetail(detail: AssignmentDetail): void;
   saveSubmissions(assignmentId: string, submissions: Submission[]): void;
+  listCachedSubmissions(assignmentId: string): Submission[];
+  getCachedAssignmentDetail(
+    connectorId: string,
+    assignmentId: string,
+  ): AssignmentDetail | undefined;
 
   addCapture(assignmentId: string, connectorId: string, result: CaptureResult): CaptureRecord;
   listCaptures(assignmentId: string): CaptureRecord[];
@@ -72,6 +84,13 @@ export interface Store {
 
   listAssignmentMeta(): AssignmentMeta[];
   setAssignmentArchived(key: string, archived: boolean): AssignmentMeta;
+
+  getSyncState(connectorId: string): ConnectorSyncState | undefined;
+  listSyncStates(): ConnectorSyncState[];
+  setSyncState(
+    connectorId: string,
+    patch: { lastSyncedAt?: string | null; lastError?: string | null },
+  ): ConnectorSyncState;
 
   close(): void;
 }
@@ -135,6 +154,12 @@ export class SqliteStore implements Store {
         key      TEXT PRIMARY KEY,
         archived INTEGER NOT NULL DEFAULT 0
       );
+
+      CREATE TABLE IF NOT EXISTS sync_state (
+        connector_id   TEXT PRIMARY KEY,
+        last_synced_at TEXT,
+        last_error     TEXT
+      );
     `);
 
     // Additive migrations for DBs created before source_key/code existed.
@@ -150,6 +175,27 @@ export class SqliteStore implements Store {
     }
     if (!colNames.has("code")) {
       this.db.exec("ALTER TABLE classes ADD COLUMN code TEXT");
+    }
+
+    // Re-encrypt any legacy plaintext credential rows using the OS secret store.
+    this.migrateCredentialsEncryption();
+  }
+
+  private migrateCredentialsEncryption(): void {
+    const rows = this.db
+      .prepare("SELECT id, credentials FROM connectors")
+      .all() as Array<{ id: string; credentials: string }>;
+    const update = this.db.prepare(
+      "UPDATE connectors SET credentials = ? WHERE id = ?",
+    );
+    for (const row of rows) {
+      if (isEncryptedCredentials(row.credentials)) continue;
+      try {
+        const parsed = decryptCredentials(row.credentials);
+        update.run(encryptCredentials(parsed), row.id);
+      } catch {
+        // Leave the row alone if it cannot be parsed/encrypted yet.
+      }
     }
   }
 
@@ -167,7 +213,7 @@ export class SqliteStore implements Store {
     if (!row) return undefined;
     return {
       ...rowToSavedConnector(row),
-      credentials: safeParse<Record<string, unknown>>(row.credentials, {}),
+      credentials: decryptCredentials(row.credentials),
     };
   }
 
@@ -188,7 +234,7 @@ export class SqliteStore implements Store {
         id: connector.id,
         type_id: connector.typeId,
         name: connector.name,
-        credentials: JSON.stringify(connector.credentials ?? {}),
+        credentials: encryptCredentials(connector.credentials ?? {}),
         connected: connector.connected ? 1 : 0,
         account_name: connector.accountName ?? null,
         last_error: connector.lastError ?? null,
@@ -220,6 +266,7 @@ export class SqliteStore implements Store {
       this.db.prepare("DELETE FROM assignments WHERE connector_id = ?").run(connectorId);
       this.db.prepare("DELETE FROM submissions WHERE connector_id = ?").run(connectorId);
       this.db.prepare("DELETE FROM captures WHERE connector_id = ?").run(connectorId);
+      this.db.prepare("DELETE FROM sync_state WHERE connector_id = ?").run(connectorId);
       this.db
         .prepare("DELETE FROM assignment_meta WHERE key LIKE ?")
         .run(`${connectorId}:%`);
@@ -229,33 +276,105 @@ export class SqliteStore implements Store {
 
   saveAssignments(connectorId: string, assignments: Assignment[]): void {
     const now = new Date().toISOString();
-    const stmt = this.db.prepare(
+    const upsert = this.db.prepare(
       `INSERT INTO assignments (id, connector_id, data, updated_at)
        VALUES (?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`
+       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+    );
+    const clearStale = this.db.prepare(
+      `DELETE FROM assignments WHERE connector_id = ? AND id NOT IN (${assignments
+        .map(() => "?")
+        .join(",") || "NULL"})`,
     );
     const tx = this.db.transaction((items: Assignment[]) => {
-      for (const a of items) stmt.run(a.id, connectorId, JSON.stringify(a), now);
+      for (const a of items) upsert.run(a.id, connectorId, JSON.stringify(a), now);
+      if (items.length === 0) {
+        this.db
+          .prepare("DELETE FROM assignments WHERE connector_id = ?")
+          .run(connectorId);
+      } else {
+        clearStale.run(connectorId, ...items.map((a) => a.id));
+      }
     });
     tx(assignments);
+    this.setSyncState(connectorId, { lastSyncedAt: now, lastError: null });
+  }
+
+  listCachedAssignments(connectorId?: string): Assignment[] {
+    const rows = (
+      connectorId
+        ? (this.db
+            .prepare(
+              "SELECT data FROM assignments WHERE connector_id = ? ORDER BY updated_at DESC",
+            )
+            .all(connectorId) as Array<{ data: string }>)
+        : (this.db
+            .prepare("SELECT data FROM assignments ORDER BY updated_at DESC")
+            .all() as Array<{ data: string }>)
+    );
+    return rows
+      .map((row) => safeParse<Assignment | null>(row.data, null))
+      .filter((a): a is Assignment => Boolean(a?.id && a.connectorId));
   }
 
   saveAssignmentDetail(detail: AssignmentDetail): void {
-    this.saveAssignments(detail.connectorId, [detail]);
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO assignments (id, connector_id, data, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+      )
+      .run(detail.id, detail.connectorId, JSON.stringify(detail), now);
+  }
+
+  getCachedAssignmentDetail(
+    connectorId: string,
+    assignmentId: string,
+  ): AssignmentDetail | undefined {
+    const row = this.db
+      .prepare("SELECT data FROM assignments WHERE id = ? AND connector_id = ?")
+      .get(assignmentId, connectorId) as { data: string } | undefined;
+    if (!row) return undefined;
+    const parsed = safeParse<AssignmentDetail | null>(row.data, null);
+    return parsed ?? undefined;
   }
 
   saveSubmissions(assignmentId: string, submissions: Submission[]): void {
     const now = new Date().toISOString();
-    const stmt = this.db.prepare(
+    const upsert = this.db.prepare(
       `INSERT INTO submissions (id, assignment_id, connector_id, data, updated_at)
        VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`
+       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+    );
+    const clearStale = this.db.prepare(
+      `DELETE FROM submissions WHERE assignment_id = ? AND id NOT IN (${submissions
+        .map(() => "?")
+        .join(",") || "NULL"})`,
     );
     const tx = this.db.transaction((items: Submission[]) => {
       for (const s of items)
-        stmt.run(s.id, assignmentId, s.connectorId, JSON.stringify(s), now);
+        upsert.run(s.id, assignmentId, s.connectorId, JSON.stringify(s), now);
+      if (items.length === 0) {
+        this.db
+          .prepare("DELETE FROM submissions WHERE assignment_id = ?")
+          .run(assignmentId);
+      } else {
+        clearStale.run(assignmentId, ...items.map((s) => s.id));
+      }
     });
     tx(submissions);
+  }
+
+  listCachedSubmissions(assignmentId: string): Submission[] {
+    const rows = this.db
+      .prepare(
+        "SELECT data FROM submissions WHERE assignment_id = ? ORDER BY updated_at DESC",
+      )
+      .all(assignmentId) as Array<{ data: string }>;
+    return rows
+      .map((row) => safeParse<Submission | null>(row.data, null))
+      .filter((s): s is Submission => Boolean(s?.id && s.assignmentId));
   }
 
   addCapture(
@@ -446,6 +565,48 @@ export class SqliteStore implements Store {
     return { key, archived };
   }
 
+  getSyncState(connectorId: string): ConnectorSyncState | undefined {
+    const row = this.db
+      .prepare("SELECT * FROM sync_state WHERE connector_id = ?")
+      .get(connectorId) as SyncStateRow | undefined;
+    if (!row) return undefined;
+    return rowToSyncState(row);
+  }
+
+  listSyncStates(): ConnectorSyncState[] {
+    const rows = this.db
+      .prepare("SELECT * FROM sync_state")
+      .all() as SyncStateRow[];
+    return rows.map(rowToSyncState);
+  }
+
+  setSyncState(
+    connectorId: string,
+    patch: { lastSyncedAt?: string | null; lastError?: string | null },
+  ): ConnectorSyncState {
+    const current = this.getSyncState(connectorId);
+    const lastSyncedAt =
+      patch.lastSyncedAt !== undefined
+        ? patch.lastSyncedAt
+        : current?.lastSyncedAt ?? null;
+    const lastError =
+      patch.lastError !== undefined ? patch.lastError : current?.lastError ?? null;
+    this.db
+      .prepare(
+        `INSERT INTO sync_state (connector_id, last_synced_at, last_error)
+         VALUES (?, ?, ?)
+         ON CONFLICT(connector_id) DO UPDATE SET
+           last_synced_at = excluded.last_synced_at,
+           last_error = excluded.last_error`,
+      )
+      .run(connectorId, lastSyncedAt, lastError);
+    return {
+      connectorId,
+      lastSyncedAt: lastSyncedAt ?? undefined,
+      lastError: lastError ?? undefined,
+    };
+  }
+
   close(): void {
     this.db.close();
   }
@@ -484,6 +645,12 @@ interface MetaRow {
   archived: number;
 }
 
+interface SyncStateRow {
+  connector_id: string;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
 function rowToSavedConnector(row: ConnectorRow): SavedConnector {
   return {
     id: row.id,
@@ -504,6 +671,14 @@ function rowToClass(row: ClassRow): ClassRecord {
     sourceKey: row.source_key ?? undefined,
     code: row.code ?? undefined,
     createdAt: row.created_at,
+  };
+}
+
+function rowToSyncState(row: SyncStateRow): ConnectorSyncState {
+  return {
+    connectorId: row.connector_id,
+    lastSyncedAt: row.last_synced_at ?? undefined,
+    lastError: row.last_error ?? undefined,
   };
 }
 
