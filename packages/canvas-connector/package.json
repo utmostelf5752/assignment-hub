@@ -1,0 +1,21 @@
+{
+  "name": "@assignment-hub/canvas-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Canvas LMS connector for Assignment Hub",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test:manual": "tsx test-manual.ts"
+  },
+  "dependencies": {
+    "@assignment-hub/plugin-api": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.5.0"
+  }
+}

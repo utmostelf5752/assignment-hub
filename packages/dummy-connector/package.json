@@ -1,0 +1,19 @@
+{
+  "name": "@assignment-hub/dummy-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sample connector that implements the Assignment Hub plugin API with static demo data.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p ../plugin-api/tsconfig.json && tsc",
+    "prepare": "tsc -p ../plugin-api/tsconfig.json && tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@assignment-hub/plugin-api": "0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}
