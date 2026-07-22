@@ -224,10 +224,10 @@ export function AssignmentDetail({
         onConfirm={() => void runCapture()}
       />
 
-      <div className="mx-auto max-w-[640px] px-11 pb-16 pt-6">
-        <header className="border-b border-line pb-6">
+      <div className="mx-auto max-w-[640px] px-11 pb-16 pt-7 anim-fade-in">
+        <header className="border-b border-line/70 pb-6">
           <div className="flex items-start justify-between gap-5">
-            <h1 className="font-serif text-[29px] font-semibold leading-[1.12] tracking-tight text-ink">
+            <h1 className="anim-rise-in text-[28px] font-semibold leading-[1.12] tracking-tight text-ink">
               {effectiveDetail.title}
             </h1>
             <Button
@@ -268,7 +268,7 @@ export function AssignmentDetail({
             {effectiveDetail.sourceUrl && (
               <button
                 onClick={() => void api.external.open(effectiveDetail.sourceUrl!)}
-                className="font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
+                className="font-semibold text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary"
               >
                 Source ↗
               </button>
@@ -291,17 +291,17 @@ export function AssignmentDetail({
           </div>
         )}
         {captureBusyElsewhere && (
-          <div className="mt-5 rounded-lg border border-line bg-raised px-4 py-3 text-sm text-ink-soft">
+          <div className="mt-5 rounded-xl border border-line bg-muted px-4 py-3 text-sm text-ink-soft">
             A capture is running on another assignment. Only one at a time.
           </div>
         )}
 
         {(effectiveDetail.instructions || effectiveDetail.description) && (
           <section className="mt-7">
-            <h2 className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.11em] text-ink-faint">
+            <h2 className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
               Instructions
             </h2>
-            <p className="whitespace-pre-wrap text-[14px] leading-[1.68] text-ink-soft">
+            <p className="whitespace-pre-wrap text-[14px] leading-[1.7] text-ink-soft">
               {effectiveDetail.instructions ?? effectiveDetail.description}
             </p>
             {effectiveDetail.allowedExtensions && effectiveDetail.allowedExtensions.length > 0 && (
@@ -322,7 +322,7 @@ export function AssignmentDetail({
             </div>
           )}
           {submissions.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-line py-8">
+            <div className="rounded-2xl border border-dashed border-line/80 py-8">
               <EmptyState title="No submissions" hint="Nothing has been submitted yet." />
             </div>
           ) : (
@@ -351,7 +351,7 @@ export function AssignmentDetail({
               phase={livePhase}
             />
           ) : captures.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-line py-8">
+            <div className="rounded-2xl border border-dashed border-line/80 py-8">
               <EmptyState
                 title="No captures yet"
                 hint="Capture opens the assignment with Codex (read-only) and returns what you need to do."

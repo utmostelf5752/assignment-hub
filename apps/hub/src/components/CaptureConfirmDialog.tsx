@@ -17,15 +17,19 @@ export function CaptureConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-6"
+      className="anim-fade-in fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-6 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="capture-confirm-title"
+      onClick={onCancel}
     >
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-card">
+      <div
+        className="anim-rise-in surface-elevated w-full max-w-md rounded-2xl p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2
           id="capture-confirm-title"
-          className="font-serif text-xl font-semibold tracking-tight text-ink"
+          className="text-xl font-semibold tracking-tight text-ink"
         >
           {isDemo ? "Run demo capture?" : "Run Codex capture?"}
         </h2>
@@ -47,14 +51,14 @@ export function CaptureConfirmDialog({
           )}
         </p>
         {!isDemo && (
-          <p className="mt-3 rounded-lg border border-ink/15 bg-raised px-3 py-2.5 text-sm text-ink">
+          <p className="mt-3 rounded-xl border border-warning/30 bg-warning/8 px-3 py-2.5 text-sm text-warning-foreground">
             This is <span className="font-semibold">token-expensive</span>. Only one
             capture can run at a time. Codex stays read-only — it will not submit or
             edit anything.
           </p>
         )}
         {isDemo && (
-          <p className="mt-3 rounded-lg border border-ink/15 bg-raised px-3 py-2.5 text-sm text-ink-soft">
+          <p className="mt-3 rounded-xl border border-line bg-muted px-3 py-2.5 text-sm text-ink-soft">
             Only one capture can run at a time.
           </p>
         )}

@@ -15,16 +15,18 @@ export function CaptureResultViewer({
     <button
       type="button"
       onClick={onOpen}
-      className="w-full rounded-xl border border-line bg-surface p-4 text-left shadow-card transition-colors hover:border-ink/25 hover:bg-raised"
+      className="group w-full rounded-xl border border-line bg-card p-4 text-left shadow-xs transition-all duration-150 ease-soft hover:border-primary/25 hover:bg-primary/[0.03]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Badge className="bg-ink text-ink-inverse ring-ink">{result.metadata.method}</Badge>
+          <Badge tone="primary">{result.metadata.method}</Badge>
           <span className="font-mono text-[11.5px] text-ink-faint">
             {formatDateTime(record.capturedAt)}
           </span>
         </div>
-        <span className="font-mono text-[11px] text-ink-soft">Open report →</span>
+        <span className="font-mono text-[11px] text-ink-faint transition-colors group-hover:text-primary">
+          Open report →
+        </span>
       </div>
       <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-soft">
         {result.summary}

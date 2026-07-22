@@ -12,6 +12,8 @@
     "rebuild": "electron-builder install-app-deps"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "better-sqlite3": "^13.0.1"
   },
   "devDependencies": {

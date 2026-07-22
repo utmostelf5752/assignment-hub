@@ -221,7 +221,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-paper text-ink">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-paper text-ink surface-grain">
       <Titlebar subtitle={titleSubtitle} />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -240,7 +240,7 @@ export default function App() {
         />
 
         {view === "settings" ? (
-          <main className="flex-1 bg-paper">
+          <main className="flex-1 bg-paper surface-grain">
             <Settings
               connectors={connectors}
               available={available}
@@ -277,7 +277,7 @@ export default function App() {
               onArchive={view === "assignments" ? handleArchive : undefined}
               onUnarchive={view === "archive" ? handleUnarchive : undefined}
             />
-            <main className="flex-1 bg-paper">
+            <main className="flex-1 bg-paper surface-grain">
               {selected ? (
                 <AssignmentDetail
                   key={selectedKey ?? undefined}

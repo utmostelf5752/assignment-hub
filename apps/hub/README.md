@@ -7,6 +7,16 @@ submissions from any connector that implements the shared
 The app contains **no connector-specific code**. Connectors are discovered at
 runtime from `packages/*-connector` and loaded through the plugin API only.
 
+## Design notes
+
+The hub UI borrows quiet-tool patterns from [T3 Code](https://github.com/pingdotgg/t3code):
+
+- DM Sans + JetBrains/SF Mono (self-hosted for CSP)
+- Semantic tokens, alpha borders, surface grain
+- Soft elevation via 1px edge highlights (not heavy shadows)
+- Dense mono labels, status dots with duty-cycled pulse
+- Primary blue for actions/focus; light-first chrome
+
 ## Features
 
 - Dedicated macOS titlebar strip so traffic lights never overlap interactive UI.

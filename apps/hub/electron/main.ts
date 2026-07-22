@@ -36,10 +36,10 @@ function findPackagesDir(start: string): string | null {
 function applyCsp(): void {
   const prod =
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data:; connect-src 'self'";
+    "font-src 'self' data:; img-src 'self' data:; connect-src 'self'";
   const dev =
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
-    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+    "style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; " +
     "connect-src 'self' ws: http: https:";
   const policy = VITE_DEV_SERVER_URL ? dev : prod;
 
@@ -60,9 +60,9 @@ function createWindow(): void {
     minWidth: 940,
     minHeight: 600,
     titleBarStyle: "hiddenInset",
-    // Keep traffic lights inside the dedicated titlebar strip, away from the rail.
-    trafficLightPosition: { x: 16, y: 14 },
-    backgroundColor: "#f4f2ec",
+    // Keep traffic lights centered in the dedicated titlebar strip.
+    trafficLightPosition: { x: 16, y: 18 },
+    backgroundColor: "#f7f7f8",
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
