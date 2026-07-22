@@ -50,3 +50,16 @@ npm run test:manual --workspace=@assignment-hub/canvas-connector
 ```
 
 See `packages/canvas-connector/README.md` for details on capture logic, browser automation, and computer-use fallback.
+
+## Cursor Cloud Agents
+
+This repo is configured for [Cursor Cloud Agents](https://cursor.com/agents):
+
+- `.cursor/environment.json` — VM boot config (Node 20, install script)
+- `.cursor/mcp.json` — MCP config for the local IDE
+- `AGENTS.md` — cloud-agent instructions
+- `.env.example` — required secret names
+
+**Setup checklist:** add `CANVAS_API_URL` and `CANVAS_API_TOKEN` as Runtime Secrets in the [Cloud Agents dashboard](https://cursor.com/dashboard/cloud-agents), register the `canvas-api` MCP server, then start an agent on `main`. Full steps: [docs/cursor-cloud.md](docs/cursor-cloud.md).
+
+> The Electron desktop app runs on macOS only. Cloud agents build and test connectors on Linux; use `npm run build` and the Canvas manual test script to verify.

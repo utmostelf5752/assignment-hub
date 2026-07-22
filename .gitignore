@@ -10,3 +10,6 @@ dist-electron/
 # Runtime workspace data (captures, screenshots)
 packages/workspace/
 workspace/
+
+# Canvas MCP cloned at cloud-agent install time
+.cursor/mcp/canvas-mcp/

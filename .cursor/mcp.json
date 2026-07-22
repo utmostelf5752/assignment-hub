@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "canvas-api": {
+      "command": "${workspaceFolder}/.cursor/mcp/canvas-mcp/.venv/bin/canvas-mcp-server",
+      "env": {
+        "CANVAS_API_URL": "${env:CANVAS_API_URL}",
+        "CANVAS_API_TOKEN": "${env:CANVAS_API_TOKEN}"
+      }
+    }
+  }
+}
